@@ -1,459 +1,251 @@
 from pages_install import INSTALL_CMD, snippet
+from previews import ACP, ENDPOINTS, HISTORY
+
+
+# The links and previews share IDs, including the original #cache deep link.
+TOOLS = (
+    ("code-index", "Code index", "M8 5 2 12l6 7m8-14 6 7-6 7m-2-16-4 18"),
+    ("gates", "Completion gates", "M21 12a9 9 0 1 1-6-8.5M8 11l4 4L22 4"),
+    ("sandbox", "Sandbox", "M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 11l2 2 4-4"),
+    ("cache", "Prompt cache", "M4 7a8.5 8.5 0 0 1 15-1l2 3m0-6v6h-6M20 17a8.5 8.5 0 0 1-15 1l-2-3m0 6v-6h6"),
+    ("surfaces-qr", "Phone pairing", "M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM10 18h4"),
+    ("nix", "Nix packages", "M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"),
+    ("plugins", "Plugins", "M8 3v5m8-5v5m-11 0h14v4a7 7 0 0 1-14 0ZM12 19v3"),
+)
+TOOL_TABS = "\n".join(
+    f'''          <button class="tool-tab" id="tab-{key}" type="button" data-tool-tab aria-controls="{key}">
+            <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="{path}"/></svg>
+            {label}
+          </button>'''
+    for key, label, path in TOOLS
+)
 
 INDEX = rf"""
-  <!-- ══ HERO ══════════════════════════════════════════════════════════ -->
   <section class="hero" id="top">
-    <div class="wrap">
-      <div class="hero__grid">
-
-        <div class="hero__copy">
-          <h1 class="hero__title" data-split>
-            <span class="line">Where it all</span>
-            <span class="line">starts.</span>
-          </h1>
-          <p class="hero__lede hero__lede--strong">
-            A coding agent for jobs that take all afternoon.
-          </p>
-          <p class="hero__lede hero__lede--detail">
-            Close the terminal and the work keeps running; attach again whenever
-            you like. On a tracked task, when the context fills, Yazi starts
-            fresh from the task's saved checkpoint instead of a summary of the
-            chat.
-          </p>
-          <div class="hero__cta" data-reveal>
-            <a class="btn btn--primary" href="install.html" data-magnetic>
-              Install Yazi
-              <svg class="btn__icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
-            <a class="btn btn--ghost" href="#mechanisms" data-magnetic>See how it works</a>
-          </div>
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap hero__frame">
+      <div class="orbit" data-orbit aria-hidden="true"></div>
+      <div class="hero__copy">
+        <h1 class="hero__title" data-split>
+          <span class="line">Beyond the</span>
+          <span class="line">context window.</span>
+        </h1>
+        <p class="hero__lede">Yazi is an AI coding agent built for long-running projects that outgrow a single context window.</p>
+        <div class="hero__cta">
+          <a class="btn btn--primary" href="install.html" data-magnetic>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+            Install Yazi
+          </a>
         </div>
-
-        <div class="hero__demo" data-reveal>
-          <div class="hero__demo-inner" data-parallax="0.03">
-          <figure class="tui" data-terminal>
-            <div class="tui__screen">
-              <div class="tui__header">
-                <span class="tui__logo" aria-hidden="true"><img class="tui__logo-img" src="assets/img/logo-dark.svg" alt="" width="1024" height="1024" /></span>
-                <div class="tui__meta">
-                  <div class="tui__meta-row"><span class="tui__meta-name">Yazi </span><span class="tui__meta-val">v0.1.0-dev</span></div>
-                  <div class="tui__meta-row"><span class="tui__meta-key">sessions </span><span class="tui__meta-val">3</span></div>
-                  <div class="tui__meta-row"><span class="tui__meta-key">endpoints </span><span class="tui__meta-val">local</span></div>
-                  <div class="tui__meta-row"><span class="tui__meta-key">cwd </span><span class="tui__meta-val">~/src/yazi</span></div>
-                </div>
-              </div>
-
-              <div class="tui__log" data-terminal-out aria-label="Example Yazi session resuming after a disconnect">
-                <p class="tui__user">Run the parity tests</p>
-                <p class="tui__assistant">Preparing the test run.</p>
-                <p class="tui__event">Checkpoint saved</p>
-                <p class="tui__event is-disconnected">Terminal disconnected</p>
-                <p class="tui__event">$ yazi --continue</p>
-                <p class="tui__event is-resumed">Session restored</p>
-                <div class="tui__tool is-done">
-                  <div class="tui__tool-head">shell · <span class="tui__tool-state">done</span></div>
-                  <div class="tui__tool-cmd">$ go test ./internal/tui2/parity</div>
-                  <div class="tui__tool-out">ok  internal/tui2/parity    0.12s</div>
-                  <div class="tui__tool-time">Took 1.2s</div>
-                </div>
-                <p class="tui__assistant">All four scenarios passed.</p>
-              </div>
-
-              <p class="sr-only" data-terminal-live role="log" aria-live="polite" aria-atomic="false"></p>
-
-              <div class="tui__hint">
-                <span class="tui__state"><span class="tui__spinner" data-spinner aria-hidden="true"></span><span data-state></span></span>
-                <span class="tui__mode">Illustrative replay</span>
-              </div>
-
-              <div class="tui__prompt" aria-hidden="true"><span class="tui__prompt-glyph">&gt;</span><span class="tui__cursor"></span></div>
-            </div>
-          </figure>
-          </div>
-        </div>
-
+      </div>
+      <div class="hero__rail">
+        <a href="#features" class="explore">
+          <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M10 3v14m-5-5 5 5 5-5"/></svg>Explore features
+        </a>
+        <button type="button" hidden data-orbit-toggle aria-label="Pause orbit">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="pause" d="M4 3h2.5v10H4zm5.5 0H12v10H9.5z"/><path class="play" d="M4 2.5 13 8l-9 5.5Z"/></svg>
+        </button>
       </div>
     </div>
   </section>
 
-  <!-- ══ THE MECHANISMS ════════════════════════════════════════════════ -->
+  <section class="section" id="features">
+    <div class="wrap">
+      <header class="section__head" data-reveal>
+        <h2 class="h2">Inside Yazi.</h2>
+        <p class="lede">Try the controls below to explore a sample workspace.</p>
+      </header>
+      <div class="showcases">
+        <article class="showcase" id="history" data-reveal>
+          <h3 class="h3">Resume a session</h3>
+          <p>Reopen a task with its full transcript and running processes, or use <code>yazi --continue</code> from the terminal.</p>
+          <div class="showcase__stage">{HISTORY}</div>
+        </article>
+        <article class="showcase" id="acp" data-reveal>
+          <h3 class="h3">Bring your own agent</h3>
+          <p>Switch to Claude Code, Codex or OpenCode. Keep your existing login and use Yazi’s tools, sandbox and history.</p>
+          <div class="showcase__stage">{ACP}</div>
+        </article>
+        <article class="showcase" id="fleet" data-reveal>
+          <h3 class="h3" id="rlm">Run subagents in parallel</h3>
+          <p>Each subagent has its own context, model settings and Python runtime. In the web app, every working agent puts a drone in orbit.</p>
+          <div class="showcase__stage">
+            <div class="fleet" data-fleet aria-hidden="true"><div class="fleet__drones"></div></div>
+            <div class="fleet__controls" hidden>
+              <button type="button" data-remove aria-label="Remove a subagent">−</button>
+              <output aria-live="polite">4 subagents</output>
+              <button type="button" data-add aria-label="Add a subagent">+</button>
+            </div>
+          </div>
+        </article>
+        <article class="showcase" id="endpoints" data-reveal>
+          <h3 class="h3">Work over SSH</h3>
+          <p>Move the shell, files and processes to another machine. Your credentials and history stay on your laptop.</p>
+          <div class="showcase__stage">{ENDPOINTS}</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section class="section section--rule" id="mechanisms">
     <div class="wrap">
       <header class="section__head" data-reveal>
-        <h2 class="h2">Three things keep a long job alive.</h2>
-        <p class="lede">
-          Long agent runs go wrong the same way: the context fills, the chat
-          gets summarised, and the summary drifts from what actually happened.
-          On a tracked task, Yazi keeps the record outside the chat.
-        </p>
+        <h2 class="h2">How it works.</h2>
+        <p class="lede">Follow one task through a context reset, a conflicting save and a session review.</p>
       </header>
-
-      <!-- 01 -->
-      <div class="split split--wide split--feature" id="bounded-episodes">
-        <div class="split__text" data-reveal>
-          <h3 class="h3 h3--lg">A fresh context that doesn't pretend.</h3>
-          <p class="lede">
-            A tracked task is one from a spec you attach with <code>/spec</code>.
-            For it, Yazi rebuilds the model's context from the record: the
-            objective, your constraints word for word, the latest checkpoint and
-            the evidence it cites. Earlier episodes and summaries are left out,
-            because that's where long runs drift.
-          </p>
-        </div>
-        <div class="split__figure" data-reveal>
-          <figure class="episode" aria-label="The context contains canonical task state and this episode's messages. It leaves out the previous episode, compaction summaries, and the model's recollection.">
-            <div class="episode__col episode__col--in">
-              <h4 class="episode__head mono">in context</h4>
-              <ul class="episode__list">
-                <li>objective</li>
-                <li>your constraints, verbatim</li>
-                <li>the checkpoint</li>
-                <li>evidence</li>
-                <li>this episode</li>
-              </ul>
-            </div>
-            <div class="episode__col episode__col--out">
-              <h4 class="episode__head mono">left out</h4>
-              <ul class="episode__list episode__list--muted">
-                <li>the last episode</li>
-                <li>summaries</li>
-                <li>what the model thinks it tried</li>
-              </ul>
-            </div>
-          </figure>
-        </div>
-      </div>
-
-      <!-- 02 -->
-      <div class="split split--wide split--feature split--flip" id="revisioned-state">
-        <div class="split__text" data-reveal>
-          <h3 class="h3 h3--lg">Work has an owner, and a revision.</h3>
-          <p class="lede">
-            Each task is written down with its owner and a revision number that
-            only goes up. Every save says which revision it started from, so a
-            worker holding stale information is refused instead of overwriting
-            newer work.
-          </p>
-        </div>
-        <div class="split__figure" data-reveal>
-          <figure class="race" data-race aria-label="Worker A saves the task checkpoint at revision 7 and it becomes revision 8. Worker B, still holding revision 7, tries to save and is rejected.">
-            <div class="race__head">
-              <span class="mono race__label">task checkpoint</span>
-              <span class="pill pill--mono">rev <b data-race-rev>7</b></span>
-            </div>
-            <div class="race__rows">
-              <div class="race__row" data-race-row="a">
-                <span class="race__who mono">worker A</span>
-                <span class="race__what">saves, expects rev 7</span>
-                <span class="race__verdict" data-race-verdict>accepted</span>
+      <div class="showcases">
+        <article class="showcase showcase--wide" id="bounded-episodes" data-reveal>
+          <div>
+            <h3 class="h3">Keep the original spec</h3>
+            <p>Track a task with <code>/spec</code>. When the context fills up, Yazi reads your original requirements, the latest checkpoint and its evidence instead of relying on a chat summary.</p>
+          </div>
+          <div class="showcase__stage">
+            <figure class="proof" aria-label="Example task record carried into a fresh context">
+              <figcaption class="proof__title"><code class="proof__command">/spec</code> Add CSV export</figcaption>
+              <dl class="proof__fields">
+                <dt>Constraint</dt><dd class="proof__value">“Keep the JSON response unchanged.”</dd>
+                <dt>Checkpoint</dt><dd>CSV writer implemented</dd>
+                <dt>Evidence</dt><dd><code>TestJSONExport</code> <span class="proof__pass">passed</span></dd>
+                <dt>Next</dt><dd>Test fields containing commas</dd>
+              </dl>
+            </figure>
+          </div>
+        </article>
+        <article class="showcase" id="revisioned-state" data-reveal>
+          <h3 class="h3">Protect newer work</h3>
+          <p>Each save names the revision it started from. If another agent has already updated the checkpoint, Yazi rejects the stale save.</p>
+          <div class="showcase__stage">
+            <figure class="proof race" data-race>
+              <figcaption class="proof__title">CSV export <span class="proof__revision mono">rev <b data-race-rev>7</b></span></figcaption>
+              <div class="race__rows">
+                <div class="race__row" data-race-row="a">
+                  <span class="race__who">Agent A</span>
+                  <span class="race__what">Saves from rev 7</span>
+                  <span class="race__verdict" data-race-verdict>accepted</span>
+                </div>
+                <div class="race__row" data-race-row="b">
+                  <span class="race__who">Agent B</span>
+                  <span class="race__what">Still on rev 7</span>
+                  <span class="race__verdict" data-race-verdict>stale</span>
+                </div>
+                <div class="race__row" data-race-row="b2">
+                  <span class="race__who">Agent B</span>
+                  <span class="race__what">Saves from rev 7</span>
+                  <span class="race__verdict" data-race-verdict>rejected</span>
+                </div>
               </div>
-              <div class="race__row" data-race-row="b">
-                <span class="race__who mono">worker B</span>
-                <span class="race__what">still holding rev 7</span>
-                <span class="race__verdict" data-race-verdict>stale</span>
+              <div class="race__foot">Agent B reloads revision 8 before retrying.</div>
+            </figure>
+          </div>
+        </article>
+        <article class="showcase" id="continual-harness" data-reveal>
+          <h3 class="h3">Turn a fix into a skill</h3>
+          <p>Run <code>/refine</code> to review the session. Yazi proposes edits to its skills and notes. You choose which changes to apply and can undo them later.</p>
+          <div class="showcase__stage">
+            <figure class="proof harness">
+              <figcaption class="proof__title"><code class="proof__command">/refine</code> Proposed skill update</figcaption>
+              <div class="harness__stage">
+                <span class="harness__node">CSV export</span>
+                <span class="harness__flow" aria-hidden="true"></span>
+                <span class="harness__target mono">SKILL.md</span>
               </div>
-              <div class="race__row race__row--stale" data-race-row="b2">
-                <span class="race__who mono">worker B</span>
-                <span class="race__what">saves, expects rev 7</span>
-                <span class="race__verdict" data-race-verdict>rejected</span>
-              </div>
-            </div>
-            <div class="race__foot">
-              <span class="mono">expected 7 ≠ current 8</span>
-              <span class="mono race__foot-note">B reloads</span>
-            </div>
-          </figure>
-        </div>
-      </div>
-
-      <!-- 03 -->
-      <div class="split split--wide split--feature" id="continual-harness">
-        <div class="split__text" data-reveal>
-          <h3 class="h3 h3--lg">It writes down what it learned.</h3>
-          <p class="lede">
-            Run <code>/refine</code> and Yazi reviews the session, then proposes
-            small edits to its own memories, prompt notes, skills and subagent
-            specs. <code>/refine apply</code> lands them; every edit is
-            revisioned, and <code>/refine undo</code> rolls back the last set.
-          </p>
-        </div>
-        <div class="split__figure" data-reveal>
-          <figure class="harness" aria-label="A session is reviewed, producing a proposal that edits memories, skills and prompt notes, with rollback available.">
-            <div class="harness__stage">
-              <span class="harness__node">session</span>
-              <span class="harness__flow" aria-hidden="true"></span>
-              <span class="harness__node harness__node--accent">review</span>
-              <span class="harness__flow" aria-hidden="true"></span>
-              <span class="harness__node">proposal</span>
-            </div>
-            <div class="harness__fan" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="harness__targets">
-              <span class="harness__target">memories</span>
-              <span class="harness__target">skills</span>
-              <span class="harness__target">prompt notes</span>
-            </div>
-            <div class="harness__foot">
-              <span class="mono harness__foot-ok">changeset → rollback</span>
-            </div>
-          </figure>
-        </div>
+              <div class="proof__diff">Test CSV fields with commas, double quotes and line breaks.</div>
+              <div class="harness__foot"><code>/refine apply</code><code>/refine undo</code></div>
+            </figure>
+          </div>
+        </article>
       </div>
     </div>
   </section>
 
-  <!-- ══ FEATURES ══════════════════════════════════════════════════════ -->
-  <section class="section section--rule" id="features">
+  <section class="section section--rule" id="tools">
     <div class="wrap">
       <header class="section__head" data-reveal>
-        <h2 class="h2">What you can do with Yazi</h2>
+        <h2 class="h2">Yazi’s toolkit.</h2>
+        <p class="lede">Choose a tool to see how it works on a sample project.</p>
       </header>
+      <div class="toolbox" data-toolbox>
+        <div class="tool-tabs" data-tool-tabs aria-label="Yazi tools" hidden>
+{TOOL_TABS}
+        </div>
 
-      <div class="caps caps--workflows">
-        <article class="cap" data-reveal id="history">
-          <h3 class="h3">Resume a saved task</h3>
-          <p>
-            Return to a session with <code>yazi --continue</code>; the full
-            transcript stays searchable. A tracked task also brings its
-            checkpoint, so the next round starts from what's recorded.
-          </p>
-          <figure class="fig" aria-hidden="true">
-            <div class="fig__head mono">session 7c41</div>
-            <div class="fig__body">
-              <div class="fig__row">
-                <span class="fig__dot fig__dot--ok"></span>
-                <span class="fig__k mono">rev 6</span>
-                <span class="fig__v">checkpoint saved</span>
-              </div>
-              <div class="fig__gap mono">terminal closed</div>
-              <div class="fig__row">
-                <span class="fig__dot fig__dot--live"></span>
-                <span class="fig__k mono">rev 8</span>
-                <span class="fig__v">restored</span>
-              </div>
+        <article class="tool-panel" data-tool-panel id="code-index">
+          <h3 class="h3">Find the right lines first</h3>
+          <p class="tool-description">Yazi maps the types and functions in a file before reading the code. Only the lines it needs take up space in the context window.</p>
+          <figure class="tool-screen">
+            <figcaption class="tool-screen__head"><code>index</code> export/csv.go</figcaption>
+            <div class="tool-row"><code><b>type</b> Options</code><span>12–18</span></div>
+            <div class="tool-row"><code><b>func</b> NewWriter</code><span>20–31</span></div>
+            <div class="tool-row tool-row--focus"><code><b>func</b> WriteRecord</code><span>33–57</span></div>
+            <div class="tool-row"><code><b>func</b> Flush</code><span>59–66</span></div>
+          </figure>
+        </article>
+
+        <article class="tool-panel" data-tool-panel id="gates">
+          <h3 class="h3">Decide what counts as done</h3>
+          <p class="tool-description">Set the commands that must pass before Yazi can finish. If a check fails, Yazi reads the error and tries again.</p>
+          <figure class="tool-screen">
+            <figcaption class="tool-screen__head">Completion checks</figcaption>
+            <div class="tool-row"><code>go test ./...</code><span class="tool-ok">Passed</span></div>
+            <div class="tool-row"><code>git diff --check</code><span class="tool-warn">Retry</span></div>
+            <div class="tool-row"><code>git diff --check</code><span class="tool-ok">Passed</span></div>
+          </figure>
+        </article>
+
+        <article class="tool-panel" data-tool-panel id="sandbox">
+          <h3 class="h3">Choose what Yazi can access</h3>
+          <p class="tool-description">Yazi works inside a sandbox by default. When it needs access outside the workspace, it asks for permission and remembers your choice.</p>
+          <figure class="tool-screen">
+            <figcaption class="tool-screen__head">Workspace permissions</figcaption>
+            <div class="tool-row"><code>~/src/export</code><span class="tool-ok">Read &amp; write</span></div>
+            <div class="tool-row"><code>~/</code><span>Private</span></div>
+            <div class="tool-row"><code>~/.ssh</code><span class="tool-warn">Denied</span></div>
+          </figure>
+        </article>
+
+        <article class="tool-panel" data-tool-panel id="cache">
+          <h3 class="h3">Reuse more of the prompt</h3>
+          <p class="tool-description">When project instructions change, Yazi appends an update instead of rewriting the start of the prompt. That lets the provider reuse cached work.</p>
+          <figure class="tool-screen">
+            <figcaption class="tool-screen__head"><code>AGENTS.md</code> Project instructions</figcaption>
+            <div class="tool-row">Original instructions <span>Unchanged</span></div>
+            <div class="tool-row">Conversation so far <span>Unchanged</span></div>
+            <div class="tool-row tool-row--focus">New instruction <span>Appended</span></div>
+            <div class="tool-note">“Run the CSV export tests before submitting.”</div>
+          </figure>
+        </article>
+
+        <article class="tool-panel" data-tool-panel id="surfaces-qr">
+          <h3 class="h3">Take the session with you</h3>
+          <p class="tool-description">Run <code>/remote pair</code> and scan the code in your terminal. Open the same session on your phone over your local network or tailnet.</p>
+          <figure class="tool-screen">
+            <figcaption class="tool-screen__head"><code>/remote pair</code> Phone pairing</figcaption>
+            <div class="tool-pair">
+              <div class="qr" data-qr aria-hidden="true"></div>
+              <div>CSV export<br /><span>Example pairing screen</span></div>
             </div>
           </figure>
         </article>
 
-        <article class="cap" data-reveal id="endpoints">
-          <h3 class="h3">Run it somewhere else</h3>
-          <p>
-            A named SSH endpoint moves the shell, files, Python and processes to
-            another machine. Credentials and history stay on your laptop.
-          </p>
-          <figure class="fig" aria-hidden="true">
-            <div class="fig__head mono">endpoint buildbox</div>
-            <div class="fig__split">
-              <div class="fig__col">
-                <span class="fig__colhead mono">stays local</span>
-                <span>credentials</span>
-                <span>history</span>
-                <span>provider traffic</span>
-              </div>
-              <div class="fig__col fig__col--moves">
-                <span class="fig__colhead mono">moves over ssh</span>
-                <span>shell</span>
-                <span>files</span>
-                <span>python</span>
-              </div>
-            </div>
+        <article class="tool-panel" data-tool-panel id="nix">
+          <h3 class="h3">Use a package for one command</h3>
+          <p class="tool-description">When Nix is available in the local sandbox, Yazi can run a tool in a temporary shell without installing it globally.</p>
+          <figure class="tool-screen">
+            <figcaption class="tool-screen__head">Find unfinished work</figcaption>
+            <div class="tool-row"><code><b>$</b> nix shell nixpkgs#ripgrep -c rg TODO</code></div>
+            <div class="tool-row"><code>export/csv.go:41</code></div>
+            <div class="tool-row"><code>// TODO: Handle embedded quotes</code></div>
           </figure>
         </article>
 
-        <article class="cap" data-reveal id="acp">
-          <div class="cap__body">
-            <h3 class="h3">Bring your own agent</h3>
-            <p>
-              Point a session at Claude Code, Codex or OpenCode. The agent keeps
-              its own login. Yazi supplies the tools, the sandbox and the
-              transcript. Switch back and its turns are ordinary history.
-            </p>
-          </div>
-          <div class="cap__figure">
-            <figure class="acp" aria-label="A session switching between Yazi's models and external ACP agents, each keeping its own session.">
-              <div class="acp__row acp__row--yazi">
-                <span class="acp__who">yazi</span>
-                <span class="acp__what mono">native models</span>
-              </div>
-              <div class="acp__swap" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 7h11l-3-3M16 13H5l3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </div>
-              <div class="acp__row">
-                <span class="acp__who">claude-acp</span>
-                <span class="acp__what mono">haiku</span>
-              </div>
-              <div class="acp__row">
-                <span class="acp__who">codex-acp</span>
-                <span class="acp__what mono">gpt-6-luna</span>
-              </div>
-            </figure>
-          </div>
-        </article>
-      </div>
-
-      <h3 class="h3 features__subhead">Tools for longer jobs</h3>
-      <div class="caps">
-        <article class="cap cap--wide" data-reveal>
-          <div class="cap__body">
-            <h4 class="h3">Read less, know more</h4>
-            <p>
-              Reading a file to find out what is in it is how an agent wastes
-              context. <code>index</code> returns the skeleton instead, so the
-              model reads only the lines that matter.
-            </p>
-          </div>
-          <div class="cap__figure">
-            <figure class="skeleton" aria-label="Example index output for a Go file: imports, types with fields and methods, and functions, each with a line range.">
-              <div class="skeleton__head mono">skeleton internal/tool/file/read.go</div>
-              <pre class="skeleton__body"><span class="sk-k">imports</span>: [4-17]
-<span class="sk-k">types</span>:
-  <span class="sk-t">type Config struct</span> [24-38]
-    Cwd <span class="sk-y">string</span>
-  <span class="sk-t">type Read struct</span> [40]
-    <span class="sk-f">func (r *Read) Invoke(...)</span> [159-233]
-<span class="sk-k">fns</span>:
-  <span class="sk-f">func NewRead(config)</span> [42-53]</pre>
-            </figure>
-          </div>
-        </article>
-
-        <article class="cap" data-reveal id="cache">
-          <h4 class="h3">Built to hit the cache</h4>
-          <p>
-            When a file like <code>AGENTS.md</code> changes, Yazi appends a note
-            instead of rewriting the prompt, so the provider's cached prefix
-            survives. In a churn benchmark, this change took Yazi's warm cache
-            rate from 11% to <b>98%</b>.
-          </p>
-          <p class="cap__meta">Loopback provider · 3 trials · 10 turns each</p>
-          <div class="cap__gauge" aria-hidden="true">
-            <div class="gauge" data-gauge><i></i></div>
-            <span class="mono gauge__label">warm cache rate</span>
-          </div>
-        </article>
-
-        <article class="cap" data-reveal id="rlm">
-          <h4 class="h3">Subagents with their own context</h4>
-          <p>
-            The model spawns subagents, each with its own context, Python
-            runtime and model settings. They run in parallel and survive the
-            parent compacting.
-          </p>
-          <div class="cap__tree" aria-hidden="true">
-            <div class="cap__node cap__node--root">parent</div>
-            <div class="cap__kids"><i></i><i></i><i></i></div>
-            <div class="cap__leaves">
-              <span>reviewer</span><span>builder</span><span>tester</span>
-            </div>
-          </div>
-        </article>
-
-        <article class="cap" data-reveal id="gates">
-          <h4 class="h3">Prompt and forget</h4>
-          <p>
-            Give it a goal and walk away. Completion gates are real commands,
-            <code>go test</code> or <code>git diff --check</code>, that have to
-            pass before it stops. A failure feeds output back and it keeps
-            going.
-          </p>
-          <figure class="fig" aria-hidden="true">
-            <div class="fig__head mono">completion gates</div>
-            <div class="fig__body">
-              <div class="fig__row">
-                <span class="fig__dot fig__dot--ok"></span>
-                <span class="fig__k mono">go test ./...</span>
-                <span class="fig__v">pass</span>
-              </div>
-              <div class="fig__row">
-                <span class="fig__dot fig__dot--bad"></span>
-                <span class="fig__k mono">git diff --check</span>
-                <span class="fig__v">fail · retry</span>
-              </div>
-              <div class="fig__row">
-                <span class="fig__dot fig__dot--ok"></span>
-                <span class="fig__k mono">git diff --check</span>
-                <span class="fig__v">pass</span>
-              </div>
-            </div>
-          </figure>
-        </article>
-
-        <article class="cap" data-reveal id="sandbox">
-          <h4 class="h3">A sandbox that doesn't nag</h4>
-          <p>
-            Seatbelt on macOS, rootless <code>runc</code> on Linux, deny-default
-            out of the box. It asks once for a resource and remembers the
-            answer.
-          </p>
-          <figure class="fig" aria-hidden="true">
-            <div class="fig__head mono">workspace</div>
-            <div class="fig__body">
-              <div class="fig__row">
-                <span class="fig__dot fig__dot--ok"></span>
-                <span class="fig__k mono">~/src/yazi</span>
-                <span class="fig__v">read write</span>
-              </div>
-              <div class="fig__row">
-                <span class="fig__dot fig__dot--ok"></span>
-                <span class="fig__k mono">home · cache · tmp</span>
-                <span class="fig__v">private</span>
-              </div>
-              <div class="fig__row">
-                <span class="fig__dot fig__dot--bad"></span>
-                <span class="fig__k mono">~/.ssh</span>
-                <span class="fig__v">denied</span>
-              </div>
-            </div>
-          </figure>
-        </article>
-
-        <article class="cap" data-reveal id="surfaces-qr">
-          <h4 class="h3">One session, two surfaces</h4>
-          <p>
-            The TUI and the web UI are the same runtime. Run
-            <code>/remote pair</code> and scan the code it prints to open the
-            same session on your phone. The server only answers clients on the
-            private networks it defaults to: your LAN, a tailnet and the machine
-            itself.
-          </p>
-          <figure class="fig fig--qr" aria-hidden="true">
-            <div class="fig__head mono">pair to attach</div>
-            <div class="fig__qrbody">
-              <div class="qr" data-qr></div>
-              <div class="fig__qrtext">
-                <span class="mono">/#pair=…</span>
-                <span>Same session, same queue, same processes.</span>
-              </div>
-            </div>
-          </figure>
-        </article>
-
-        <article class="cap" data-reveal id="nix">
-          <h4 class="h3">Nix as a tool source</h4>
-          <p>
-            In a sandboxed session with Nix available, the agent runs
-            <code>nix shell nixpkgs#&lt;package&gt;</code> instead of installing
-            with npm, pip, brew or apt, so nothing lands in the sandbox.
-          </p>
-          <figure class="fig fig--code" aria-hidden="true">
-            <div class="fig__head mono">one command</div>
-            <pre class="fig__code"><span class="c-com"># no global install</span>
-nix shell nixpkgs#ripgrep <span class="c-str">-c</span> <span class="c-str">"rg TODO"</span></pre>
-          </figure>
-        </article>
-
-        <article class="cap" data-reveal id="plugins">
-          <h4 class="h3">A plugin system that runs Doom</h4>
-          <p>
-            Plugins run out of process, are usually written in Python, and can
-            add tools, commands, hooks, UI and model providers. That's enough
-            surface to run Doom.
-          </p>
-          <figure class="fig" aria-hidden="true">
-            <div class="fig__head mono">plugin surface</div>
-            <div class="fig__tags">
-              <span>tools</span><span>commands</span><span>hooks</span>
-              <span>ui</span><span>providers</span>
-            </div>
+        <article class="tool-panel" data-tool-panel id="plugins">
+          <h3 class="h3">Build your own tools</h3>
+          <p class="tool-description">Add commands, hooks and model providers with plugins. Each plugin runs in a separate process, so you can extend Yazi without rebuilding it.</p>
+          <figure class="tool-screen">
+            <figcaption class="tool-screen__head">Example plugin · CSV inspector</figcaption>
+            <div class="tool-row">Language <code>Python</code></div>
+            <div class="tool-row">Command <code>/inspect-csv</code></div>
+            <div class="tool-row">Tool <code>validate_rows</code></div>
           </figure>
         </article>
       </div>

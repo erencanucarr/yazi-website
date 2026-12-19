@@ -1,6 +1,9 @@
 # Design notes
 
-How this site was made, so it can be maintained rather than guessed at.
+The notes below and `dna.json` describe the original design. The Orbit redesign
+uses the Yazi web app’s renderer and dark surfaces, with a full-width orbital
+sky in place of the old blob field. Product previews now sit in a grid below
+the hero. See the project README for the current sources and build steps.
 
 ## Structure
 
@@ -8,7 +11,7 @@ Two pages. The landing page carries the whole argument; the install page guides 
 
 | Page | Job |
 | --- | --- |
-| `index.html` | Product promise, checkpoint replay, mechanisms, workflows, tools and install |
+| `index.html` | Product promise, product previews, mechanisms, workflows, tools and install |
 | `install.html` | OS choices, provider setup, a first task, source builds and command reference |
 
 Pages are generated so nav and footer cannot drift:
@@ -41,15 +44,15 @@ mechanisms and supporting tools before pointing to the OS-specific quickstart.
 | `design/dna.json` | A Design DNA profile: measurable tokens, qualitative style, visual-effects spec. Extracted from the shipped product. |
 | `assets/css/tokens.css` | The DNA as CSS custom properties. The only file allowed to declare a colour, radius, shadow or type size. |
 | `assets/css/site.css` | Layout and components. Declares no design value of its own. |
-| `assets/css/tui.css` | The terminal. Separate because the terminal has its own palette. |
 
-## The terminal
+## The terminal (historical)
 
 The first version was a fake macOS window with traffic lights. It looked nothing
-like Yazi, which is a terminal application. The current one is built from the
-render code:
+like Yazi, which is a terminal application. A later version was built from the
+render code and is recorded here; the terminal and its replay were removed in
+the Orbit redesign.
 
-| Source | What it gives |
+| Source | What it gave |
 | --- | --- |
 | `internal/tui2/app/logo.go` | The brand mark: the full drone-carrier logo as an image in a 20x7 cell box, then truecolor half blocks, then the 7-row ASCII butterfly (`brandLogo`, still in `header.go`) |
 | `internal/tui2/app/header_splash.go` | The metadata block: version, sessions, endpoints, cwd |
@@ -57,7 +60,7 @@ render code:
 | `internal/tui2/parity/testdata/tool-call-80.txt` | Exact glyphs, indents, spacing |
 | `internal/tui2/theme/data/dark.json` | The colours |
 
-Geometry that a generic terminal mock gets wrong, and that this one gets right:
+Geometry that a generic terminal mock gets wrong, and that version got right:
 
 - No window chrome. No traffic lights, no title bar, no rounded card.
 - The user's message is indented two columns on its own background. The
@@ -68,11 +71,11 @@ Geometry that a generic terminal mock gets wrong, and that this one gets right:
 - The hint row shows activity on the left and identifies the demo as an
   illustrative replay on the right.
 - The prompt is ` >` with one leading space.
-- The palette is the TUI's own dark theme, not the website's.
+- The palette was the TUI's own dark theme, not the website's.
 
-`assets/js/terminal-frames.js` holds the splash and tool output from those files
-and adds an illustrative checkpoint and reconnect sequence.
-`tools/verify.cjs` checks the sequence and the child order inside the tool block.
+`assets/js/terminal-frames.js` held the splash and tool output from those files
+and added an illustrative checkpoint and reconnect sequence; both it and the
+terminal were removed in the Orbit redesign.
 
 ## Where the DNA came from
 
@@ -128,7 +131,7 @@ colour.
 Four layers, in order of application:
 
 1. **Entrance**: masked line-rise for headings, fade-up for blocks, 60ms stagger.
-2. **Scroll**: progress bar, nav material, parallax, section rules that draw.
+2. **Scroll**: progress bar, nav material, section rules that draw.
 3. **Crossover**: the effects that carry an idea between sections. The claim race
    on `runtime.html` is the clearest one: two workers, one stale, struck through
    and rejected.
@@ -137,14 +140,13 @@ Four layers, in order of application:
 Rules the implementation holds to:
 
 - **One owner of `transform` per element.** Reveal owns it on `[data-reveal]`,
-  parallax on `[data-parallax]`, magnetic on `[data-magnetic]`. Where two would
-  collide, the markup nests them. `tools/edge.cjs` P12 enforces this.
+  magnetic on `[data-magnetic]`. Where two would collide, the markup nests them.
+  `tools/edge.cjs` P12 enforces this.
 - **Only `transform` and `opacity` animate.** No layout property transitions.
 - **Nothing loops off-screen.** The looping micro-animations are paused in CSS
   and released by an observer while visible.
-- **`prefers-reduced-motion` is a real branch.** The replay paints instantly, the
-  race jumps to its final state, the gauge fills, the field holds still, and the
-  dot grid is removed.
+- **`prefers-reduced-motion` is a real branch.** The race jumps to its final
+  state, the gauge fills, the field holds still, and the dot grid is removed.
 
 ## Text
 
@@ -170,9 +172,7 @@ The cache figure (98.24% warm, 380 uncached tokens per turn) comes from
 index.html install.html  generated pages
 assets/css/tokens.css    tokens (traces to design/dna.json)
 assets/css/site.css      layout, components, motion
-assets/css/tui.css       the terminal
 assets/js/site.js        interaction layer
-assets/js/terminal-frames.js  TUI strings and illustrative resume events
 assets/img/logo.svg      the full logo: drone carrier and its drones
 assets/img/logo-dark.svg the same drawing, colours lifted for dark surfaces
 assets/img/mark.svg      the wing alone, for 16-24px seats

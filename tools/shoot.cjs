@@ -6,16 +6,15 @@
 //
 //   node tools/shoot.cjs               all viewports
 //   node tools/shoot.cjs 1440          one width
-const { chromium } = require('/Users/kreato/Sources/kvpn-website/node_modules/playwright');
+const { chromium } = require('playwright');
 const { createServer } = require('node:http');
 const { readFile, mkdir } = require('node:fs/promises');
 const { extname, join, normalize } = require('node:path');
 
 const ROOT = join(__dirname, '..');
 const OUT = join(ROOT, '.shots');
-const EXEC = '/Users/kreato/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell';
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
-  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
+  '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.png': 'image/png' };
 
 const VIEWPORTS = {
   1440: [1440, 900],
@@ -44,7 +43,7 @@ async function serve() {
 (async () => {
   await mkdir(OUT, { recursive: true });
   const { server, port } = await serve();
-  const browser = await chromium.launch({ executablePath: EXEC });
+  const browser = await chromium.launch();
   const only = process.argv[2];
   const page_ = process.argv[3] || 'index.html';
 
@@ -56,7 +55,7 @@ async function serve() {
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto(`http://127.0.0.1:${port}/${page_ || 'index.html'}`, { waitUntil: 'networkidle' });
 
-    // Let the reveal observers and the terminal replay settle: scroll the whole
+    // Let the reveal observers settle: scroll the whole
     // page once so every section intersects, then return to the top.
     // scroll-behavior: smooth would animate every scrollTo and the page would
     // never actually reach the offsets, so the reveal observers would miss
@@ -71,7 +70,7 @@ async function serve() {
       window.scrollTo({ top: 0, behavior: 'instant' });
       await new Promise((r) => setTimeout(r, 500));
     });
-    await page.waitForTimeout(2200);
+    await page.waitForTimeout(300);
 
     await page.screenshot({ path: join(OUT, `${page_.replace('.html','')}-hero-${name}.png`) });
     // fullPage capture renders position:fixed elements once, at the top, so the
@@ -93,7 +92,6 @@ async function serve() {
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
       height: document.body.scrollHeight,
-      lines: document.querySelectorAll('.t-line').length,
       revealed: document.querySelectorAll('[data-reveal].is-revealed').length,
       revealTotal: document.querySelectorAll('[data-reveal]').length,
     }));

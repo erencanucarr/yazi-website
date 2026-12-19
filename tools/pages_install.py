@@ -24,11 +24,8 @@ FIRST_TASK = 'yazi -p "Reply with the words Yazi is ready."'
 INSTALL = rf"""
   <section class="pagehead">
     <div class="wrap">
-      <h1 class="pagehead__title" data-split>
-        <span class="line">Install and</span>
-        <span class="line">run Yazi.</span>
-      </h1>
-      <p class="pagehead__lede">One command to install. Connect a provider, run a task.</p>
+      <h1 class="pagehead__title">Install Yazi</h1>
+      <p class="pagehead__lede">Get started on Linux or macOS. Connect a provider and run your first task.</p>
       <nav class="page-jumps" aria-label="On this page">
         <a href="#steps">Quickstart</a>
         <a href="#from-source">Build from source</a>

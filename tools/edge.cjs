@@ -1,27 +1,14 @@
 // Edge-case probes for the interaction layer: the sequences a happy-path
 // harness never runs. Each probe asserts the *invariant*, not the mechanism.
-const { chromium } = require('/Users/kreato/Sources/kvpn-website/node_modules/playwright');
+const { chromium } = require('playwright');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, join, normalize } = require('node:path');
 
 const ROOT = join(__dirname, '..');
-const EXEC = '/Users/kreato/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell';
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-// The replay adds checkpoint events between the first two typed lines and
-// the tool block. EXPECTED tracks the typed lines, including the closing reply.
-const EXPECTED = ['Run the parity tests', 'Preparing the test run.', 'All four scenarios passed.'];
-
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const out = [];
 function check(name, pass, detail) { out.push({ name, pass }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); }
-
-const linesOf = (page) => page.evaluate(() =>
-  [...document.querySelectorAll('[data-terminal-out] .tui__line')].map((n) => n.textContent));
-const settled = (page) => page.waitForFunction(
-  () => document.querySelector('[data-terminal-out] .tui__tool.is-done') &&
-        document.querySelectorAll('.is-typing').length === 0 &&
-        document.querySelector('[data-state]').textContent === '',
-  null, { timeout: 20000 });
 
 (async () => {
   const server = createServer(async (req, res) => {
@@ -33,79 +20,7 @@ const settled = (page) => page.waitForFunction(
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch({ executablePath: EXEC });
-
-  // P1: reduced motion switched ON mid-replay must not lose the in-flight line.
-  {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    // Toggle while the FIRST line is still being typed: the case where an
-    // earlier renderAll() cleared the transcript and lost the in-flight line.
-    await page.waitForFunction(
-      () => document.querySelectorAll('.is-typing').length > 0, null, { timeout: 5000 });
-    const partial = await linesOf(page);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.waitForTimeout(500);
-    const lines = await linesOf(page);
-    check('P1 toggled mid-transcript, not after completion', partial.length <= 2,
-      `partial: ${JSON.stringify(partial)}`);
-    check('P1 reduced-motion mid-replay keeps every line',
-      lines.length === EXPECTED.length && EXPECTED.every((e, i) => lines[i] === e),
-      `${lines.length} lines: ${JSON.stringify(lines)}`);
-    const typing = await page.evaluate(() => document.querySelectorAll('.is-typing').length);
-    check('P1 no line left mid-typing', typing === 0, `typing=${typing}`);
-    const announced = await page.evaluate(() =>
-      document.querySelector('[data-terminal-live]').textContent);
-    const dup = EXPECTED.filter((e) => announced.split(e).length - 1 > 1);
-    check('P1 announcements are not duplicated', dup.length === 0, JSON.stringify(dup));
-    await page.close();
-  }
-
-  // P2: scrolled away mid-replay, then back: no duplicated or lost lines.
-  {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(600);
-    await page.evaluate(() => window.scrollTo({ top: 3000, behavior: 'instant' }));
-    await page.waitForTimeout(900);
-    const away = await linesOf(page);
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await settled(page);
-    const back = await linesOf(page);
-    check('P2 leaving the viewport does not lose lines', away.length > 0, `away: ${away.length}`);
-    check('P2 returning completes with no duplicates',
-      back.length === EXPECTED.length && EXPECTED.every((e, i) => back[i] === e),
-      `${back.length} lines: ${JSON.stringify(back)}`);
-    await page.close();
-  }
-
-  // P3: tab hidden mid-line, then visible: the replay must resume, not restart.
-  {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(700);
-    const before = await linesOf(page);
-    await page.evaluate(() => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
-    await page.waitForTimeout(800);
-    const during = await linesOf(page);
-    await page.evaluate(() => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
-    // Resuming restarts the per-line pause clock, so the tail takes a few
-    // seconds longer than an uninterrupted run. Poll rather than guess.
-    await settled(page);
-    const after = await linesOf(page);
-    check('P3 hidden tab pauses the replay', during.length === before.length,
-      `${before.length} → ${during.length}`);
-    check('P3 visible tab resumes to a complete, ordered transcript',
-      after.length === EXPECTED.length && EXPECTED.every((e, i) => after[i] === e),
-      `${after.length} lines`);
-    await page.close();
-  }
+  const browser = await chromium.launch();
 
   // P4: menu open, then resize past the breakpoint: aria must not desync.
   {
@@ -130,34 +45,6 @@ const settled = (page) => page.waitForFunction(
       !st.menuShown || st.btnShown, JSON.stringify(st));
     check('P4 aria-expanded matches reality after resize',
       (st.exp === 'true') === st.menuShown, JSON.stringify(st));
-    await page.close();
-  }
-
-  // P5: reduced motion at load, then switched OFF: must not double-render.
-  {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(300);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.waitForTimeout(2500);
-    const lines = await linesOf(page);
-    check('P5 leaving reduced motion does not duplicate lines',
-      lines.length === EXPECTED.length, `${lines.length} lines: ${JSON.stringify(lines)}`);
-    await page.close();
-  }
-
-  // P6: the parallax must stop writing once the element is off-screen.
-  {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(base, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(400);
-    await page.evaluate(() => window.scrollTo({ top: 4000, behavior: 'instant' }));
-    await page.waitForTimeout(400);
-    const t1 = await page.evaluate(() => document.querySelector('[data-parallax]').style.transform);
-    await page.evaluate(() => window.scrollTo({ top: 4600, behavior: 'instant' }));
-    await page.waitForTimeout(400);
-    const t2 = await page.evaluate(() => document.querySelector('[data-parallax]').style.transform);
-    check('P6 parallax stops writing when off-screen', t1 === t2, `${t1} vs ${t2}`);
     await page.close();
   }
 
@@ -231,20 +118,73 @@ const settled = (page) => page.waitForFunction(
     await page.close();
   }
 
-  // P10: the QR and gauge are drawn, and the gauge fills.
+  // P10: the tool browser switches panels by click, keyboard and hash, and
+  // the QR inside the surfaces panel is drawn.
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(base, { waitUntil: 'networkidle' });
-    await page.evaluate(() => document.querySelector('[data-gauge]').scrollIntoView({ behavior: 'instant' }));
-    await page.waitForTimeout(1800);
-    const figs = await page.evaluate(() => ({
+    const PANELS = ['code-index', 'gates', 'sandbox', 'cache', 'surfaces-qr', 'nix', 'plugins'];
+    const state = () => page.evaluate(() => {
+      const tabs = [...document.querySelectorAll('#tools [data-tool-tab]')];
+      const panels = [...document.querySelectorAll('#tools article[data-tool-panel]')];
+      const shown = (n) => !!n && !n.hidden && n.getAttribute('aria-hidden') !== 'true' &&
+        getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
+      return {
+        host: !!document.querySelector('#tools [data-tool-tabs]'),
+        tabs: tabs.map((t) => t.getAttribute('aria-controls')),
+        panels: panels.map((p) => p.id),
+        open: panels.filter(shown).map((p) => p.id),
+        focus: document.activeElement && document.activeElement.getAttribute
+          ? document.activeElement.getAttribute('aria-controls') : null,
+      };
+    });
+
+    const initial = await state();
+    check('P10 tool browser lists every panel',
+      initial.host && PANELS.every((id) => initial.tabs.includes(id) && initial.panels.includes(id)),
+      JSON.stringify({ tabs: initial.tabs, panels: initial.panels }));
+    check('P10 code-index is the default panel',
+      initial.open.join('|') === 'code-index', JSON.stringify(initial.open));
+
+    // The cache panel carries the AGENTS.md prompt-cache example.
+    await page.click('#tools [data-tool-tab][aria-controls="cache"]');
+    await page.waitForTimeout(150);
+    const cache = await state();
+    check('P10 clicking a tab shows only its panel',
+      cache.open.join('|') === 'cache', JSON.stringify(cache.open));
+    const cacheExample = await page.evaluate(() =>
+      (document.querySelector('#cache .tool-screen') || {}).textContent || '');
+    check('P10 cache panel shows the AGENTS.md example',
+      cacheExample.includes('AGENTS.md'), cacheExample.slice(0, 80));
+
+    // And the QR lives in the surfaces panel.
+    await page.click('#tools [data-tool-tab][aria-controls="surfaces-qr"]');
+    await page.waitForTimeout(150);
+    const qr = await page.evaluate(() => ({
       qrCells: document.querySelectorAll('[data-qr] i').length,
       qrOn: document.querySelectorAll('[data-qr] i.on').length,
-      gauge: document.querySelector('[data-gauge] i').style.transform,
     }));
-    check('P10 QR is a 21x21 matrix', figs.qrCells === 441, String(figs.qrCells));
-    check('P10 QR has a plausible fill', figs.qrOn > 120 && figs.qrOn < 330, String(figs.qrOn));
-    check('P10 cache gauge fills to the measured rate', figs.gauge === 'scaleX(0.9824)', figs.gauge);
+    check('P10 QR is a 21x21 matrix', qr.qrCells === 441, String(qr.qrCells));
+    check('P10 QR has a plausible fill', qr.qrOn > 120 && qr.qrOn < 330, String(qr.qrOn));
+
+    // Keyboard: arrows move through the tabs and Enter opens the focused one.
+    await page.focus('#tools [data-tool-tab][aria-controls="code-index"]');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(80);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(120);
+    const keyed = await state();
+    check('P10 arrow keys reach and open the next tab',
+      keyed.focus === 'gates' && keyed.open.join('|') === 'gates',
+      JSON.stringify({ focus: keyed.focus, open: keyed.open }));
+
+    // A direct #cache link opens that panel on load.
+    await page.goto('about:blank');
+    await page.goto(base + '#cache', { waitUntil: 'networkidle' });
+    await page.waitForTimeout(250);
+    const hashed = await state();
+    check('P10 #cache opens the cache panel',
+      hashed.open.join('|') === 'cache', JSON.stringify(hashed.open));
     await page.close();
   }
 
@@ -270,27 +210,50 @@ const settled = (page) => page.waitForFunction(
     await page.close();
   }
 
-  // P12: no element may have two owners of `transform`. A reveal that also
-  // carries parallax would have its CSS translateY silently overwritten by the
-  // inline transform, so the reveal would never play.
+  // P13: a motion-preference change settles the race once and releases a
+  // pulled magnetic button instead of leaving it frozen mid-pull.
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(base, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(600);
-    const dual = await page.evaluate(() =>
-      [...document.querySelectorAll('[data-reveal][data-parallax]')].length);
-    check('P12 no element owns transform twice', dual === 0, String(dual));
-    // And the hero demo must still reveal (opacity 1) while parallax runs.
-    await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
-    await page.waitForTimeout(600);
-    const demo = await page.evaluate(() => {
-      const outer = document.querySelector('.hero__demo');
-      const inner = document.querySelector('.hero__demo-inner');
-      return { op: getComputedStyle(outer).opacity, innerT: inner.style.transform };
+    await page.waitForTimeout(300);
+
+    const pull = await page.evaluate(() => {
+      const el = document.querySelector('[data-magnetic]');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width * 0.75, y: r.y + r.height * 0.75 };
     });
-    check('P12 hero demo reveals and parallaxes independently',
-      demo.op === '1' && demo.innerT.indexOf('translate3d') === 0,
-      JSON.stringify(demo));
+    if (pull) {
+      await page.mouse.move(pull.x, pull.y);
+      await page.waitForTimeout(150);
+    }
+    const pulled = await page.evaluate(() => {
+      const el = document.querySelector('[data-magnetic]');
+      return el ? el.style.transform : '';
+    });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForTimeout(150);
+    const released = await page.evaluate(() => {
+      const el = document.querySelector('[data-magnetic]');
+      return el ? el.style.transform : '';
+    });
+    check('P13 magnetic transform resets when motion changes',
+      !!pull && pulled.indexOf('translate3d') === 0 && released === '',
+      JSON.stringify({ pulled, released }));
+
+    await page.evaluate(() => {
+      const race = document.querySelector('[data-race]');
+      if (race) race.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    await page.waitForTimeout(300);
+    const race = await page.evaluate(() => {
+      const el = document.querySelector('[data-race]');
+      const rev = el && el.querySelector('[data-race-rev]');
+      return { step: el ? el.getAttribute('data-step') : null,
+        rev: rev ? rev.textContent : null };
+    });
+    check('P13 race stays settled after becoming visible',
+      race.step === '3', JSON.stringify(race));
     await page.close();
   }
 

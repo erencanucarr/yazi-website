@@ -3,8 +3,8 @@
 
    CONTRACT
    Deferred classic script: ES2020, IIFE, no modules, no build, no deps. It
-   reads the markup and window.YAZI_TUI, and progressively enhances the page. Enhancement only: without JS the terminal keeps its static
-   transcript, the counters keep their pre-rendered "1,225", the menu stays
+   reads the markup and progressively enhances the page. Enhancement only:
+   without JS the counters keep their pre-rendered "1,225", the menu stays
    closed because `hidden` is in the markup. Hence `if (!el) return` everywhere
    and one feature per function, so a missing element cannot break the rest.
    One global (idempotency flag), one matchMedia for reduced motion, no layout
@@ -17,13 +17,8 @@
              aria-expanded are written together so they cannot drift.
    reveal    one observer, one shot per element, then unobserved — a reveal
              never reverses. A per-parent index staggers grids into a cascade.
-   terminal  one rAF scheduler with a deadline cursor: per-character jitter,
-             no timers, and the loop stops when the tab is hidden or the
-             terminal leaves the viewport.
    copy      one timer per button, so repeat clicks cannot strand a label.
    stats     one rAF loop for 1100ms, eased, then the DOM is left alone.
-   parallax  one rAF loop reading scrollY once per frame and writing only
-             transforms, so it cannot thrash layout.
    section   one observer over main section[id] keeps aria-current on the link
              of the section being read.
    ───────────────────────────────────────────────────────────────────────── */
@@ -169,248 +164,6 @@
     onReducedChange(function (on) { if (on) revealAll(); });
   }
 
-  /* 4 — THE TUI REPLAY ──────────────────────────────────────────────────── */
-  //
-  // Paints what yazi's TUI paints, in the order it paints it, from
-  // window.YAZI_TUI. The steps are elements, not lines: a tool call is one
-  // block whose head, command, output and elapsed row appear in sequence, and
-  // whose background changes from toolPendingBg to toolSuccessBg when it
-  // finishes. That transition is the whole point of the demo, so it is a real
-  // state change on a real element rather than a colour written into a string.
-  function initTerminal() {
-    var term = document.querySelector('[data-terminal]');
-    var out = term && term.querySelector('[data-terminal-out]');
-    var live = term && term.querySelector('[data-terminal-live]');
-    var spinner = term && term.querySelector('[data-spinner]');
-    var stateEl = term && term.querySelector('[data-state]');
-    var data = window.YAZI_TUI;
-    if (!term || !out || !data || !data.steps || !data.steps.length) return;
-
-    var steps = data.steps;
-    var rafId = 0, started = false, finished = false, offscreen = false;
-    var index = 0, deadline = 0, active = null, shown = 0, toolBlock = null;
-
-    // The TUI's spinner frames, from internal/tui2/widgets/spinner.go.
-    var FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
-    var frame = 0, spinTimer = 0;
-
-    function startSpinner() {
-      if (spinTimer || prefersReduced || !spinner) return;
-      spinTimer = window.setInterval(function () {
-        if (document.hidden || offscreen) return;
-        frame = (frame + 1) % FRAMES.length;
-        spinner.textContent = FRAMES[frame];
-      }, 90);
-    }
-    function stopSpinner() {
-      if (!spinTimer) return;
-      window.clearInterval(spinTimer);
-      spinTimer = 0;
-    }
-
-    function el(tag, cls, text) {
-      var n = document.createElement(tag);
-      if (cls) n.className = cls;
-      if (text != null) n.textContent = text;
-      return n;
-    }
-
-    function clearOut() {
-      while (out.firstChild) out.removeChild(out.firstChild);
-    }
-
-    // The transcript is not a live region: a per-character announce would be
-    // unusable. Each finished step is mirrored into the role=log region once.
-    // Idempotent: renderAll() rebuilds the transcript from the start, so a
-    // line that was already announced must not be announced again.
-    var announced = Object.create(null);
-    function announce(text) {
-      if (!live || !text) return;
-      var t = text.trim();
-      if (announced[t]) return;
-      announced[t] = true;
-      var item = document.createElement('span');
-      item.textContent = /[.!?:]$/.test(t) ? t + ' ' : t + '. ';
-      live.appendChild(item);
-    }
-
-    function schedule() {
-      if (!rafId && !finished) rafId = raf(tick);
-    }
-    function stopLoop() {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
-
-    // Type into an element at the TUI's own pace: fast, because a terminal
-    // does not type slowly for effect.
-    function typeInto(node, text, now, done) {
-      active = { node: node, text: text, done: done };
-      shown = 0;
-      node.classList.add('is-typing');
-      deadline = now + 8 + Math.random() * 14;
-    }
-
-    function finishActive(now) {
-      if (!active) return;
-      active.node.textContent = active.text;
-      active.node.classList.remove('is-typing');
-      var done = active.done;
-      active = null;
-      if (done) done(now);
-    }
-
-    // One step of the transcript. Each returns the delay before the next.
-    function beginStep(now) {
-      var step = steps[index++];
-      if (!step) { finish(now); return; }
-
-      if (step.kind === 'user') {
-        var u = el('p', 'tui__user tui__line');
-        out.appendChild(u);
-        typeInto(u, step.text, now, function () { announce(step.text); deadline = now + 260; });
-        return;
-      }
-
-      if (step.kind === 'assistant') {
-        var a = el('p', 'tui__assistant tui__line');
-        out.appendChild(a);
-        typeInto(a, step.text, now, function () { announce(step.text); deadline = now + 220; });
-        return;
-      }
-
-      if (step.kind === 'event') {
-        var stateClass = step.state ? ' ' + step.state : '';
-        out.appendChild(el('p', 'tui__event' + stateClass, step.text));
-        announce(step.text);
-        deadline = now + (step.hold || 460);
-        return;
-      }
-
-      if (step.kind === 'tool') {
-        // The block: head, command, output, elapsed. Painted at once, because
-        // the TUI paints the frame, not the characters.
-        toolBlock = el('div', 'tui__tool');
-        var head = el('div', 'tui__tool-head');
-        head.appendChild(el('span', null, step.head));
-        head.appendChild(el('span', 'tui__tool-state', step.state));
-        toolBlock.appendChild(head);
-        if (step.cmd) toolBlock.appendChild(el('div', 'tui__tool-cmd', step.cmd));
-        // The elapsed row is painted last, after the output, so it is created
-        // on the done step rather than here.
-        out.appendChild(toolBlock);
-        if (stateEl) stateEl.textContent = 'working';
-        startSpinner();
-        announce(step.head + step.state);
-        deadline = now + 520;
-        return;
-      }
-
-      if (step.kind === 'tool-out') {
-        if (toolBlock) toolBlock.appendChild(el('div', 'tui__tool-out', step.text));
-        deadline = now + 420;
-        return;
-      }
-
-      if (step.kind === 'tool-done') {
-        if (toolBlock) {
-          var st = toolBlock.querySelector('.tui__tool-state');
-          if (st) st.textContent = step.state;
-          toolBlock.classList.add('is-done');
-          toolBlock.appendChild(el('div', 'tui__tool-time', step.time));
-        }
-        deadline = now + 460;
-        return;
-      }
-
-      deadline = now + 120;
-    }
-
-    function finish(now) {
-      finished = true;
-      stopLoop();
-      stopSpinner();
-      if (stateEl) stateEl.textContent = '';
-      if (spinner) spinner.textContent = '';
-      // Make sure the last step is fully painted even if we stopped mid-type.
-      finishActive(now || window.performance.now());
-      while (index < steps.length) beginStep(window.performance.now());
-    }
-
-    // Everything at once, for reduced motion or no observer.
-    function renderAll() {
-      stopLoop();
-      stopSpinner();
-      clearOut();
-      active = null;
-      index = 0;
-      while (index < steps.length) {
-        beginStep(0);
-        finishActive(0);
-      }
-      finished = true;
-      stopSpinner();
-      if (stateEl) stateEl.textContent = '';
-      if (spinner) spinner.textContent = '';
-    }
-
-    function tick(now) {
-      rafId = 0;
-      if (finished) return;
-      if (document.hidden || offscreen) return;
-      // At most a few characters per frame, so a stalled tab cannot dump a
-      // whole line in one paint.
-      for (var budget = 4; budget > 0; budget--) {
-        if (active) {
-          if (now < deadline) break;
-          shown += 1;
-          active.node.textContent = active.text.slice(0, shown);
-          if (shown >= active.text.length) finishActive(now);
-          else deadline = now + 8 + Math.random() * 14;
-          continue;
-        }
-        if (now < deadline) break;
-        beginStep(now);
-      }
-      schedule();
-    }
-
-    function begin() {
-      if (started) return;
-      started = true;
-      clearOut();
-      deadline = 0;
-      schedule();
-    }
-
-    document.addEventListener('visibilitychange', function () {
-      if (document.hidden) return stopLoop();
-      if (started && !finished && !offscreen) {
-        deadline = window.performance.now();
-        schedule();
-      }
-    });
-    onReducedChange(function (on) { if (on) renderAll(); });
-    if (prefersReduced || !supportsIO) return renderAll();
-
-    clearOut(); // Keep the static frame until the replay can take over.
-    var io = new IntersectionObserver(function (entries) {
-      var entry = entries[entries.length - 1];
-      if (!entry) return;
-      if (!started) {
-        if (entry.intersectionRatio < 0.25) return;
-        begin();
-        return;
-      }
-      if (finished) { io.disconnect(); return; }
-      offscreen = !entry.isIntersecting;
-      if (offscreen) return stopLoop();
-      deadline = Math.max(deadline, window.performance.now());
-      schedule();
-    }, { threshold: [0, 0.25] });
-    io.observe(term);
-  }
-
   /* 5 — COPY BUTTONS ────────────────────────────────────────────────────── */
   function copyText(text) {
     // Fallback for insecure contexts and denied clipboard permission.
@@ -522,53 +275,6 @@
     io.observe(block);
   }
 
-  /* 7 — PARALLAX ────────────────────────────────────────────────────────── */
-  function initParallax() {
-    var items = [], byEl = new Map();
-    document.querySelectorAll('[data-parallax]').forEach(function (el) {
-      var factor = parseFloat(el.getAttribute('data-parallax'));
-      if (!isFinite(factor) || factor === 0) return;
-      var item = { el: el, factor: factor, visible: !supportsIO };
-      items.push(item);
-      byEl.set(el, item);
-    });
-    if (!items.length) return;
-
-    var enabled = !prefersReduced, queued = false;
-    function apply() {
-      queued = false;
-      if (!enabled) return;
-      var y = window.scrollY || window.pageYOffset || 0; // one read per frame
-      items.forEach(function (item) {
-        if (!item.visible) return;
-        var off = Math.max(-40, Math.min(40, y * item.factor)).toFixed(2);
-        item.el.style.transform = 'translate3d(0, ' + off + 'px, 0)';
-      });
-    }
-    function queue() {
-      if (queued || !enabled) return;
-      queued = true;
-      raf(apply);
-    }
-    window.addEventListener('scroll', queue, { passive: true });
-    if (supportsIO) {
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          var hit = byEl.get(entry.target);
-          if (hit) hit.visible = entry.isIntersecting;
-        });
-        queue(); // it may re-enter at a new scroll position
-      }, { threshold: [0] });
-      items.forEach(function (item) { io.observe(item.el); });
-    }
-    onReducedChange(function (on) {
-      enabled = !on;
-      if (on) items.forEach(function (item) { item.el.style.transform = ''; });
-      else queue();
-    });
-    queue();
-  }
-
   /* 8 — CURRENT SECTION ─────────────────────────────────────────────────── */
   function initCurrentSection() {
     var sections = document.querySelectorAll('main section[id]');
@@ -616,6 +322,98 @@
       update();
     }, { threshold: [0], rootMargin: '-45% 0px -50% 0px' });
     sections.forEach(function (section) { io.observe(section); });
+  }
+
+  /* TOOL TABS ───────────────────────────────────────────────────────────── */
+  // #tools works as a plain list of panels without JS. With it, the list
+  // becomes a vertical tablist: one panel shows, arrows/Home/End move between
+  // tabs, and a hash naming a panel (#cache) selects it and brings the section
+  // into view. Hashes naming anything else are left alone.
+  function initToolbox() {
+    var box = document.querySelector('[data-toolbox]');
+    if (!box) return;
+    var list = box.querySelector('[data-tool-tabs]');
+    if (!list) return;
+
+    var panels = {};
+    box.querySelectorAll('[data-tool-panel]').forEach(function (panel) {
+      if (panel.id) panels[panel.id] = panel;
+    });
+    var pairs = [];
+    list.querySelectorAll('[data-tool-tab]').forEach(function (tab) {
+      var panel = panels[tab.getAttribute('aria-controls')];
+      if (panel) pairs.push({ tab: tab, panel: panel });
+    });
+    if (!pairs.length) return;
+
+    list.hidden = false;
+    list.setAttribute('role', 'tablist');
+    list.setAttribute('aria-orientation', 'vertical');
+
+    function select(index, moveFocus) {
+      if (index < 0 || index >= pairs.length) return;
+      pairs.forEach(function (pair, i) {
+        var on = i === index;
+        pair.tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        pair.tab.tabIndex = on ? 0 : -1;
+        pair.panel.hidden = !on;
+      });
+      if (moveFocus) pairs[index].tab.focus({ preventScroll: true });
+    }
+
+    pairs.forEach(function (pair, i) {
+      var tab = pair.tab, panel = pair.panel;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', panel.id);
+      if (!tab.id) tab.id = 'tab-' + panel.id;
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tab.id);
+      panel.setAttribute('tabindex', '0');
+      tab.addEventListener('click', function () { select(i, false); });
+    });
+
+    list.addEventListener('keydown', function (event) {
+      var tab = event.target && event.target.closest ?
+        event.target.closest('[data-tool-tab]') : null;
+      if (!tab) return;
+      var index = -1;
+      pairs.forEach(function (pair, i) { if (pair.tab === tab) index = i; });
+      if (index < 0) return;
+      var next = -1;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = (index + 1) % pairs.length;
+      else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = (index + pairs.length - 1) % pairs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = pairs.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      select(next, true);
+    });
+
+    function hashIndex() {
+      var id = (window.location.hash || '').slice(1);
+      if (!id) return -1;
+      try { id = decodeURIComponent(id); } catch (err) { /* keep it raw */ }
+      for (var i = 0; i < pairs.length; i++) {
+        if (pairs[i].panel.id === id) return i;
+      }
+      return -1;
+    }
+
+    function bringToolsIntoView() {
+      var tools = document.getElementById('tools');
+      if (tools && tools.scrollIntoView) tools.scrollIntoView({ block: 'start' });
+    }
+
+    window.addEventListener('hashchange', function () {
+      var index = hashIndex();
+      if (index < 0) return;
+      select(index, false);
+      bringToolsIntoView();
+    });
+
+    var initial = hashIndex();
+    select(initial < 0 ? 0 : initial, false);
+    if (initial >= 0) bringToolsIntoView();
   }
 
   /* BOOTSTRAP ───────────────────────────────────────────────────────────── */
@@ -715,7 +513,7 @@
       }, delay));
     }
     var io = new IntersectionObserver(function (entries) {
-      if (!entries[0].isIntersecting) return;
+      if (!entries[0].isIntersecting || race.dataset.step === '3') return;
       io.disconnect();
       step(1, 120);
       step(2, 900);
@@ -726,6 +524,7 @@
     // Reduced motion switched on mid-sequence: settle immediately.
     onReducedChange(function (on) {
       if (!on) return;
+      io.disconnect();
       timers.forEach(function (t) { window.clearTimeout(t); });
       finish();
     });
@@ -736,13 +535,12 @@
   // enough to read as responsiveness rather than as a gimmick: max 4px, and
   // only on fine pointers where hover exists.
   function initMagnetic() {
-    if (prefersReduced) return;
     if (!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     var targets = document.querySelectorAll('[data-magnetic]');
     targets.forEach(function (el) {
       var frame = 0;
       el.addEventListener('pointermove', function (event) {
-        if (frame) return;
+        if (prefersReduced || frame) return;
         frame = raf(function () {
           frame = 0;
           var r = el.getBoundingClientRect();
@@ -752,10 +550,12 @@
             (dy * 3).toFixed(2) + 'px, 0)';
         });
       });
-      el.addEventListener('pointerleave', function () {
+      function reset() {
         if (frame) { window.cancelAnimationFrame(frame); frame = 0; }
         el.style.transform = '';
-      });
+      }
+      el.addEventListener('pointerleave', reset);
+      onReducedChange(function (on) { if (on) reset(); });
     });
   }
 
@@ -803,26 +603,6 @@
     qr.appendChild(frag);
   }
 
-  /* 15 — THE CACHE GAUGE ────────────────────────────────────────────────── */
-  // The gauge shows the measured warm cache rate from the loopback test.
-  function initGauge() {
-    var gauge = document.querySelector('[data-gauge]');
-    if (!gauge) return;
-    var fill = gauge.firstElementChild;
-    if (!fill) return;
-    // The measured warm cache rate from benchmarks/cache/results/
-    // 2026-10-25-churn-notice-v2 (98.24%). Drawn, not rounded.
-    function set() { fill.style.transform = 'scaleX(0.9824)'; }
-    if (prefersReduced || !supportsIO) return set();
-    var io = new IntersectionObserver(function (entries) {
-      if (!entries[0].isIntersecting) return;
-      io.disconnect();
-      set();
-    }, { threshold: [0.5] });
-    io.observe(gauge);
-  }
-
-
   /* 16 — LIVE FIGURES ────────────────────────────────────────────────────── */
   // The looping micro-animations (pipeline pulse, imp bob, ACP swap, arrow
   // nudge) are paused in CSS and only run while their figure is on screen.
@@ -830,7 +610,7 @@
   // left to watch.
   function initLiveFigures() {
     var figures = document.querySelectorAll(
-      '.harness, .acp, .episode'
+      '.harness'
     );
     if (!figures.length) return;
     if (prefersReduced || !supportsIO) return; // CSS already leaves them paused
@@ -842,24 +622,67 @@
     figures.forEach(function (el) { io.observe(el); });
   }
 
+  // Both scenes use Yazi's canvas renderer. It owns visibility, resize and
+  // reduced motion. The static logo remains if canvas or the script is missing.
+  function initOrbit() {
+    var host = document.querySelector('[data-orbit]');
+    var toggle = document.querySelector('[data-orbit-toggle]');
+    if (!host || !window.mountOrbit || !document.createElement('canvas').getContext('2d')) return;
+    var hero = window.mountOrbit(host, {
+      intro: false, center: { x: 0.5, y: 0.5 }, scale: 1.31, speed: 0.85
+    });
+    var paused = false;
+    function syncControl() { toggle.hidden = prefersReduced; }
+    syncControl();
+    onReducedChange(syncControl);
+    toggle.addEventListener('click', function () {
+      paused = !paused;
+      hero.setOptions({ still: paused });
+      toggle.setAttribute('aria-label', paused ? 'Play orbit' : 'Pause orbit');
+      toggle.classList.toggle('is-paused', paused);
+    });
+
+    var stage = document.querySelector('[data-fleet]');
+    if (!stage) return;
+    var fleet = window.mountOrbit(stage, {
+      center: { x: 0.5, y: 0.5 }, scale: 1.12, intro: false, parallax: false,
+      over: stage.querySelector('.fleet__drones')
+    });
+    var controls = stage.nextElementSibling;
+    var add = controls.querySelector('[data-add]');
+    var remove = controls.querySelector('[data-remove]');
+    var count = 4;
+    // Fill one seat per orbital plane before adding a second drone to each.
+    var order = [0, 4, 1, 5, 2, 6, 3, 7];
+    function render(instant) {
+      fleet.setFleet(order.map(function (rank) { return rank < count; }), instant);
+      controls.querySelector('output').value = count + (count === 1 ? ' subagent' : ' subagents');
+      add.disabled = count === order.length;
+      remove.disabled = count === 0;
+    }
+    render(true);
+    add.addEventListener('click', function () { count++; render(false); });
+    remove.addEventListener('click', function () { count--; render(false); });
+    controls.hidden = false;
+  }
+
   function boot() {
     initSplit();
     initNav();
     initMenu();
     initReveal();
-    initTerminal();
+    initToolbox();
     initCopy();
     initStats();
-    initParallax();
     initCurrentSection();
     initSectionRules();
     initProgress();
     initRace();
     initMagnetic();
     initQR();
-    initGauge();
     initLiveFigures();
     document.documentElement.classList.add('js');
+    initOrbit();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

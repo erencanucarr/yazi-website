@@ -1,0 +1,498 @@
+/* Yazi UI previews for the feature cards.
+   Namespaced .preview*; included after site.css. Each fragment is a native
+   radio group, so the demos are keyboard operable without JavaScript. */
+
+.preview-panel {
+  --preview-surface: #171719;
+  --preview-t1: #f7f8f9;
+  --preview-t2: #d2d4d7;
+  --preview-t3: #a8acb2;
+  --preview-t4: #a2a6b0;
+  --preview-line: rgba(255, 255, 255, 0.07);
+  --preview-line-2: rgba(255, 255, 255, 0.11);
+  --preview-hover: rgba(255, 255, 255, 0.055);
+  --preview-active: rgba(255, 255, 255, 0.085);
+  --preview-accent: #cbddfb;
+  --preview-warn: #f5a623;
+  --preview-ok: #4ed17e;
+  --preview-err: #f25a5a;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(340px, 100%);
+  height: 225px;
+  margin: 0;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid var(--preview-line-2);
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 18%),
+    var(--preview-surface);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 18px 42px rgba(0, 0, 0, 0.44),
+    0 2px 8px rgba(0, 0, 0, 0.28);
+  color: var(--preview-t2);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  text-align: left;
+  container-type: inline-size;
+  isolation: isolate;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* The fine top highlight that makes the surface read as a raised pane. */
+.preview-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+  pointer-events: none;
+}
+
+.preview-panel--endpoints {
+  width: min(410px, 100%);
+  padding: 5px;
+}
+
+/* The native control stays in the tab order; the row around it is the label. */
+.preview-radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.preview-row {
+  display: block;
+  margin: 0;
+  cursor: pointer;
+}
+
+.preview-row__body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  border-radius: 7px;
+  color: var(--preview-t2);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.preview-row--session .preview-row__body {
+  height: 27px;
+  padding: 0 8px;
+}
+
+.preview-row--menu .preview-row__body {
+  height: 31px;
+  padding: 0 9px;
+  gap: 9px;
+}
+
+.preview-row--agent .preview-row__body {
+  height: 44px;
+  padding: 0 8px;
+  gap: 9px;
+}
+
+.preview-row:hover .preview-row__body {
+  background: var(--preview-hover);
+  color: var(--preview-t1);
+}
+
+.preview-radio:checked + .preview-row__body {
+  background: var(--preview-active);
+  color: var(--preview-t1);
+}
+
+.preview-radio:focus-visible + .preview-row__body {
+  outline: 1px solid var(--preview-t4);
+  outline-offset: -1px;
+}
+
+.preview-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-icon {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--preview-t3);
+}
+
+.preview-row:hover .preview-icon,
+.preview-radio:checked + .preview-row__body .preview-icon {
+  color: var(--preview-t2);
+}
+
+.preview-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--preview-t1);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.preview-check .preview-icon {
+  width: 14px;
+  height: 14px;
+  color: inherit;
+}
+
+.preview-radio:checked + .preview-row__body .preview-check {
+  opacity: 1;
+}
+
+/* ── History: the sidebar's workspace tree ─────────────────────────────── */
+
+.preview-sec {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  padding: 0 8px 0 10px;
+  color: var(--preview-t4);
+  font-size: 11px;
+}
+
+.preview-sec__label {
+  flex: 1;
+}
+
+.preview-sec .preview-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--preview-t4);
+}
+
+.preview-ws {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 27px;
+  padding: 0 8px;
+  color: var(--preview-t2);
+}
+
+.preview-ws__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-ws .preview-icon {
+  color: var(--preview-t4);
+}
+
+.preview-seat {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+}
+
+.preview-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--preview-t4);
+}
+
+.preview-spin {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--preview-line-2);
+  border-top-color: var(--preview-t1);
+  border-radius: 50%;
+  animation: preview-spin 0.9s linear infinite;
+}
+
+.preview-wait {
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--preview-warn);
+  border-radius: 50%;
+}
+
+@keyframes preview-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.preview-sdot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--preview-warn);
+}
+
+.preview-tray {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.preview-tray__dot {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--preview-t3);
+}
+
+.preview-tray .preview-tray__run {
+  background: var(--preview-ok);
+}
+
+.preview-trail {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--preview-t4);
+  font-size: 11px;
+}
+
+.preview-trail .preview-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--preview-t4);
+}
+
+.preview-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Endpoints: the composer's endpoint popover ────────────────────────── */
+
+.preview-ph {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  color: var(--preview-t4);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+
+.preview-ph--folder {
+  height: 18px;
+  overflow: hidden;
+  color: var(--preview-t3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-row__meta {
+  flex: none;
+  max-width: 46%;
+  margin-left: 1px;
+  overflow: hidden;
+  color: var(--preview-t4);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-row__meta--bad {
+  color: var(--preview-err);
+}
+
+.preview-tag {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--preview-line-2);
+  border-radius: 5px;
+  color: var(--preview-t4);
+  font-size: 10px;
+  line-height: 15px;
+}
+
+.preview-progress {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: 1px;
+  color: var(--preview-t4);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-bar {
+  display: block;
+  width: 44px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--preview-line-2);
+}
+
+.preview-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--preview-t2);
+}
+
+.preview-sep {
+  flex: none;
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--preview-line);
+}
+
+.preview-panel--endpoints .preview-sep {
+  margin-top: auto;
+}
+
+.preview-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  height: 31px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: var(--preview-t3);
+}
+
+.preview-action .preview-icon {
+  color: var(--preview-t4);
+}
+
+.preview-action__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── ACP: the model seat's Agent pane ──────────────────────────────────── */
+
+.preview-ph--head {
+  gap: 6px;
+  height: 26px;
+  padding: 0 4px;
+  color: var(--preview-t3);
+  font-size: 12px;
+}
+
+.preview-ph--head .preview-icon {
+  color: var(--preview-t4);
+}
+
+.preview-agent {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--preview-t2);
+}
+
+.preview-agent__mark {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.preview-agent__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.preview-agent__name {
+  overflow: hidden;
+  color: var(--preview-t2);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-agent__sub {
+  overflow: hidden;
+  color: var(--preview-t4);
+  font-size: 11px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-radio:checked + .preview-row__body .preview-agent {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--preview-t1);
+}
+
+.preview-radio:checked + .preview-row__body .preview-agent__name {
+  color: var(--preview-t1);
+}
+
+/* A narrower stage: the endpoint hint keeps its room, the optional tag goes. */
+@container (max-width: 300px) {
+  .preview-panel--endpoints .preview-tag {
+    display: none;
+  }
+
+  .preview-panel--endpoints .preview-row__meta {
+    max-width: 38%;
+  }
+
+  .preview-panel--endpoints .preview-bar {
+    width: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-row__body,
+  .preview-check {
+    transition: none;
+  }
+
+  .preview-spin {
+    animation: none;
+  }
+}

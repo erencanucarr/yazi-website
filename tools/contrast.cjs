@@ -2,16 +2,14 @@
 // actually behind it, by screenshotting the element with the text hidden and
 // sampling that box. This is the only honest way to audit text over a moving,
 // semi-transparent backdrop.
-const { chromium } = require('/Users/kreato/Sources/kvpn-website/node_modules/playwright');
+const { chromium } = require('playwright');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, join, normalize } = require('node:path');
-const sharp = require('/tmp/design-dna/scripts/node_modules/sharp');
 
 const ROOT = join(__dirname, '..');
-const EXEC = '/Users/kreato/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell';
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
-  '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+  '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
 const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
@@ -28,19 +26,14 @@ const TARGETS = [
   ['section lede', '.section__head .lede'],
   ['fail card body', '.card--fail p'],
   ['fail card num', '.card--fail .card__num'],
-  ['cap body', '.cap p'],
-  ['cap meta', '.cap__meta'],
-  ['cap number', '.cap__n'],
-  ['skeleton head', '.skeleton__head'],
-  ['skeleton body', '.skeleton__body'],
+  ['tool tab', '.tool-tab'],
+  ['tool panel head', '.tool-panel .h3'],
+  ['tool description', '.tool-description'],
+  ['tool screen head', '.tool-screen__head'],
+  ['tool row', '#code-index .tool-row'],
   ['race what', '.race__what'],
   ['race verdict', '.race__verdict'],
   ['race foot', '.race__foot'],
-  ['figure note', '.figure-note'],
-  ['episode head', '.episode__head'],
-  ['episode item', '.episode__list li'],
-  ['episode muted item', '.episode__list--muted li'],
-  ['episode note', '.episode__note'],
   ['harness node', '.harness__node'],
   ['harness target', '.harness__target'],
   ['harness foot', '.harness__foot'],
@@ -58,13 +51,13 @@ const TARGETS = [
   ['footer line', '.foot__line'],
   ['footer line dim', '.foot__line--dim'],
   ['nav link', '.nav__links a'],
-  ['term metadata', '.tui__meta-key'],
-  ['term event', '.tui__event'],
-  ['term tool time', '.tui__tool-time'],
-  ['term tool out', '.tui__tool-out'],
-  ['demo note', '.hero__demo-note'],
-  ['facts dt', '.hero__facts dt'],
-  ['facts dd', '.hero__facts dd'],
+  ['showcase', '.showcase p'],
+  ['session', '.preview-row__name'],
+  ['agent model', '.preview-agent__sub'],
+  ['orbit toggle', '[data-orbit-toggle]'],
+  ['proof title', '.proof__title'],
+  ['proof value', '.proof__value'],
+  ['proof command', '.proof__command'],
   ['pagehead title', '.pagehead__title'],
   ['pagehead lede', '.pagehead__lede'],
   ['mech item body', '.mech__item p'],
@@ -83,28 +76,27 @@ const TARGETS = [
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch({ executablePath: EXEC });
+  const browser = await chromium.launch();
   const PAGES = ['index.html', 'install.html'];
   const rows = [];
   for (const pageName of PAGES) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   await page.goto(base + pageName, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: 'html{scroll-behavior:auto !important}' });
-  // settle every reveal and the replay so nothing is mid-animation
+  // settle every reveal so nothing is mid-animation
   await page.evaluate(async () => {
     for (let y = 0; y < document.body.scrollHeight; y += 600) {
       window.scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 60));
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
   });
-  await page.waitForTimeout(7000);
+  await page.waitForTimeout(700);
 
   for (const [name, sel] of TARGETS) {
     const el = page.locator(sel).first();
-    if (!(await el.count())) { rows.push([name, 'MISSING', '', '', '']); continue; }
+    if (!(await el.isVisible())) { rows.push([name, 'MISSING', '', '', '']); continue; }
     const info = await el.evaluate((n) => {
       const cs = getComputedStyle(n);
-      const r = n.getBoundingClientRect();
       // Effective opacity is the product of the element's own opacity and
       // every ancestor's: getComputedStyle.color alone misses this, which is
       // exactly how dim text slipped through the first audit.
@@ -114,8 +106,7 @@ const TARGETS = [
         cur = cur.parentElement;
       }
       return { color: cs.color, size: parseFloat(cs.fontSize), weight: cs.fontWeight,
-        effOpacity: eff,
-        x: r.x + window.scrollX, y: r.y + window.scrollY, w: r.width, h: r.height };
+        effOpacity: eff };
     });
     // hide the text, screenshot the box, restore
     await el.evaluate((n) => {
@@ -128,23 +119,28 @@ const TARGETS = [
       n.querySelectorAll('*').forEach((c) => { c.style.color = 'transparent'; });
     });
     await page.waitForTimeout(30);
-    const buf = await page.screenshot({ fullPage: true });
+    const buf = await el.screenshot();
     await el.evaluate((n) => {
       n.style.color = n.dataset.prevColor || '';
       n.querySelectorAll('*').forEach((c) => { c.style.color = ''; });
     });
-    const img = sharp(buf);
-    const meta = await img.metadata();
-    const left = Math.max(0, Math.round(info.x)), top = Math.max(0, Math.round(info.y));
-    const width = Math.max(1, Math.min(Math.round(info.w), meta.width - left));
-    const height = Math.max(1, Math.min(Math.round(info.h), meta.height - top));
-    const { data, info: raw } = await img.extract({ left, top, width, height })
-      .raw().toBuffer({ resolveWithObject: true });
+    // Decode the clipped image in Chromium instead of requiring a local Sharp build.
+    const data = await page.evaluate(async (png) => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + png;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      return Array.from(ctx.getImageData(0, 0, image.width, image.height).data);
+    }, buf.toString('base64'));
     // With the glyphs transparent, the modal colour in the box is the ground.
     // The brightest pixel would be a residual antialiasing edge, which is not
     // what the text sits on.
     const counts = new Map();
-    for (let i = 0; i < data.length; i += raw.channels) {
+    for (let i = 0; i < data.length; i += 4) {
       const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
       counts.set(key, (counts.get(key) || 0) + 1);
     }
@@ -166,8 +162,7 @@ const TARGETS = [
   await page.close();
   }
 
-  // A selector that does not exist on a given page is expected across four
-  // pages; only real failures count.
+  // Some selectors only exist on one of the pages.
   const present = rows.filter((r) => r[3] !== '');
   const fails = present.filter((r) => r[3] === 'FAIL');
   present.sort((a, b) => parseFloat(a[1]) - parseFloat(b[1]));

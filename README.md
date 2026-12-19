@@ -10,12 +10,13 @@ Published at **https://yazi.krea.to**.
 ```
 index.html install.html   generated pages
 install.sh                the curl | bash installer, hand-written, linted in CI
-assets/css/tokens.css     design tokens, traced to design/dna.json
+assets/css/tokens.css     dark palette and shared design tokens
 assets/css/site.css       layout, components, motion
-assets/css/tui.css        the terminal
+assets/css/previews.css   interactive product cards from tools/previews.py
+assets/js/orbit.js        Yazi's canvas renderer (generated)
+assets/img/orbital-sky.webp  backdrop shared by both pages
 assets/js/site.js         interaction layer
-assets/js/terminal-frames.js  the TUI's verbatim header rows and replay steps
-design/dna.json           the Design DNA profile
+design/dna.json           original design baseline
 tools/build.py            page generator
 tools/pages_*.py          page bodies
 tools/                    verification harnesses
@@ -39,20 +40,25 @@ workflow fails if the committed HTML does not match a fresh build.
 https://yazi.krea.to/install.sh, and the workflow runs `bash -n` and
 `shellcheck` on it before deploying.
 
+The Orbit renderer is committed, so the normal build does not require Node or
+another checkout. To refresh it from `../yazi/web/src/lib/backgrounds/orbit.ts`,
+run `node tools/sync-orbit.cjs` with Node 24 and commit the updated JS. Both the
+hero and the interactive fleet card use this renderer. The other product cards
+use sample data and native controls, with no connection to a running daemon.
+
 ## Verification
 
 ```sh
-node tools/verify.cjs     # 37 behavioural checks
-node tools/edge.cjs       # 28 edge cases
-node tools/contrast.cjs   # 34 text roles against their real backdrop
+node tools/verify.cjs     # behavioural checks
+node tools/edge.cjs       # edge cases
+node tools/contrast.cjs   # text roles against their real backdrop
 node tools/shoot.cjs 1440 index.html   # screenshots
 ```
 
-The `.cjs` harnesses need Playwright and are local-only; they are not part of
+The `.cjs` harnesses need Playwright with Chromium and are local-only; they are not part of
 the deploy. `tools/contrast.cjs` is worth knowing about: it hides each text
 element, screenshots the box underneath, and measures the ratio against the
-actual ground rather than the computed colour, because the page background is a
-moving gradient.
+actual ground rather than the computed colour, because some text sits over artwork.
 
 ## Deploying
 
