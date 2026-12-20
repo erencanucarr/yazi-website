@@ -44,6 +44,9 @@ python3 tools/sync-docs.py ../yazi   # copies ../yazi/docs/*.md and records the 
 python3 tools/build.py
 ```
 
+`.github/workflows/sync-docs.yml` does this every day at 04:17 UTC (or on demand
+from the Actions tab) and opens a `sync-docs` pull request when a doc changed.
+
 The build stops if a doc is missing from `CATEGORIES` in `tools/pages_docs.py`,
 so a new page in the Yazi repository has to be placed in a section before it
 ships.
